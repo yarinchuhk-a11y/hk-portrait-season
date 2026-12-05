@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>光影時令 · 香港私影地點指南 | HK Portrait Season</title>
+  <meta name="description" content="專為香港攝影師與 Model 而設嘅 12 個月時令私影指南：自動追蹤本週當造同未來 2–4 週花期、黃金光線時間、交通穿搭攻略與互動地圖。" />
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Map (graceful automatic fallback to local stylized HK SVG map if offline) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Top Editorial Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand" id="brand-home" role="button" tabindex="0">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="viewfinder-corner tl"></span>
+          <span class="viewfinder-corner br"></span>
+          <span class="brand-dot"></span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">光影時令</span>
+          <span class="brand-sub">HK PORTRAIT SEASON · 香港私影誌</span>
+        </div>
+      </div>
+
+      <nav class="primary-nav" aria-label="主導覽">
+        <button class="nav-tab is-active" data-view="timeline">
+          <span class="nav-icon">◷</span>
+          <span>時令時間軸</span>
+        </button>
+        <button class="nav-tab" data-view="map">
+          <span class="nav-icon">◎</span>
+          <span>互動地圖</span>
+        </button>
+        <button class="nav-tab" data-view="planner">
+          <span class="nav-icon">🔖</span>
+          <span>外拍清單</span>
+          <span class="nav-badge" id="saved-count-badge">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-shell">
+    <!-- 12-Month Calendar & Reference Week Control Bar -->
+    <section class="calendar-bar" aria-label="月份與時間切換">
+      <div class="container">
+        <div class="calendar-top-row">
+          <div class="date-anchor-info">
+            <span class="mono-label">參考日期</span>
+            <strong id="ref-date-display">2026年12月5日</strong>
+            <span class="today-pill" id="today-indicator">今日</span>
+          </div>
+
+          <div class="week-controls">
+            <div class="segmented-control" id="period-segment" role="group" aria-label="選擇月上旬中旬下旬">
+              <button class="seg-btn" data-day="5">上旬</button>
+              <button class="seg-btn" data-day="15">中旬</button>
+              <button class="seg-btn" data-day="25">下旬</button>
+            </div>
+            <button class="btn-ghost btn-sm" id="btn-reset-today">回到今日</button>
+          </div>
+        </div>
+
+        <div class="month-strip" id="month-strip" role="tablist" aria-label="選擇月份">
+          <!-- JS dynamically populates 1月 – 12月 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Hero & Dynamic HK Golden Hour Strip -->
+    <section class="hero-section" id="hero-section">
+      <div class="container">
+        <div class="hero-card" id="hero-card">
+          <div class="hero-bg" id="hero-bg"></div>
+          <div class="hero-scrim"></div>
+
+          <div class="hero-content">
+            <div class="hero-meta-row">
+              <span class="hero-issue-tag" id="hero-issue-tag">DEC · 未來 4 週私影預報</span>
+              <div class="hero-tags" id="hero-tags"></div>
+            </div>
+
+            <h1 class="hero-title" id="hero-title">大棠紅葉、冬日落羽松與聖誕燈海</h1>
+            <p class="hero-subtitle" id="hero-subtitle"></p>
+
+            <div class="hero-stats-and-solar">
+              <!-- Live Counts -->
+              <div class="hero-counters">
+                <div class="counter-box is-peak">
+                  <span class="counter-num" id="stat-peak">0</span>
+                  <span class="counter-label">本週當造</span>
+                </div>
+                <div class="counter-box is-soon">
+                  <span class="counter-num" id="stat-soon">0</span>
+                  <span class="counter-label">未來 1–4 週預告</span>
+                </div>
+                <div class="counter-box is-rain" id="quick-rain-shortcut" role="button" tabindex="0" title="點擊篩選落雨室內後備">
+                  <span class="counter-num" id="stat-rain">0</span>
+                  <span class="counter-label">落雨室內後備 ☔</span>
+                </div>
+              </div>
+
+              <!-- Calculated HK Solar Golden Hour Panel -->
+              <div class="solar-panel" aria-label="香港日出日落及黃金光線時間">
+                <div class="solar-header">
+                  <span class="mono-label">香港光線預測 · 22.3°N 114.2°E</span>
+                  <span class="solar-season-note" id="solar-weather-tip"></span>
+                </div>
+                <div class="solar-grid">
+                  <div class="solar-item">
+                    <span class="solar-k">清晨黃金光</span>
+                    <span class="solar-v mono" id="solar-am-golden">--:--</span>
+                  </div>
+                  <div class="solar-item is-highlight">
+                    <span class="solar-k">黃昏黃金光 ★</span>
+                    <span class="solar-v mono" id="solar-pm-golden">--:--</span>
+                  </div>
+                  <div class="solar-item">
+                    <span class="solar-k">日落時間</span>
+                    <span class="solar-v mono" id="solar-sunset">--:--</span>
+                  </div>
+                  <div class="solar-item">
+                    <span class="solar-k">藍調時刻</span>
+                    <span class="solar-v mono" id="solar-blue">--:--</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sticky Filter Toolbar (shown on Timeline & Map views) -->
+    <section class="filter-toolbar" id="filter-toolbar">
+      <div class="container filter-inner">
+        <div class="filter-row primary-filters">
+          <div class="pill-group" id="category-filters" role="group" aria-label="風格分類">
+            <button class="filter-pill is-active" data-category="all">全部風格</button>
+            <button class="filter-pill" data-category="nature">🌿 季節自然景</button>
+            <button class="filter-pill" data-category="urban">🏙️ 城市文青／復古</button>
+            <button class="filter-pill" data-category="indoor">☔ 室內／落雨後備</button>
+          </div>
+
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              id="search-input"
+              placeholder="搜尋影點、花季或地區（如：紅葉、櫻花、日落、中環）..."
+              autocomplete="off"
+            />
+            <button class="search-clear hidden" id="search-clear" aria-label="清除搜尋">×</button>
+          </div>
+        </div>
+
+        <div class="filter-row secondary-filters">
+          <div class="pill-group compact" id="region-filters" role="group" aria-label="地區篩選">
+            <button class="chip is-active" data-region="all">全港</button>
+            <button class="chip" data-region="港島">港島</button>
+            <button class="chip" data-region="九龍">九龍</button>
+            <button class="chip" data-region="新界">新界</button>
+            <button class="chip" data-region="離島">離島</button>
+          </div>
+
+          <div class="divider-v" aria-hidden="true"></div>
+
+          <div class="pill-group compact" id="attribute-filters" role="group" aria-label="實用條件篩選">
+            <button class="toggle-chip" id="toggle-free" data-attr="free">✨ 免費入場</button>
+            <button class="toggle-chip" id="toggle-mtr" data-attr="mtr">🚇 地鐵／輕鐵直達</button>
+            <button class="toggle-chip" id="toggle-rain" data-attr="rain">☔ 落雨照影得</button>
+          </div>
+
+          <button class="btn-link hidden" id="btn-reset-filters">重設條件</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: TIMELINE VIEW -->
+    <section class="view-panel" id="view-timeline">
+      <div class="container" id="timeline-container">
+        <!-- Dynamically rendered temporal buckets -->
+      </div>
+    </section>
+
+    <!-- VIEW 2: INTERACTIVE MAP VIEW -->
+    <section class="view-panel hidden" id="view-map">
+      <div class="container">
+        <div class="map-workspace">
+          <div class="map-canvas-column">
+            <div class="map-toolbar">
+              <div class="map-legend">
+                <span class="legend-item"><i class="dot dot-peak"></i>本週當造</span>
+                <span class="legend-item"><i class="dot dot-soon"></i>未來 1–4 週</span>
+                <span class="legend-item"><i class="dot dot-year"></i>全年／室內</span>
+                <span class="legend-item"><i class="dot dot-off"></i>其他季節</span>
+              </div>
+
+              <div class="map-mode-switch" role="group" aria-label="地圖樣式切換">
+                <button class="seg-btn is-active" data-map-mode="leaflet">實景地圖</button>
+                <button class="seg-btn" data-map-mode="svg">香港簡圖</button>
+              </div>
+            </div>
+
+            <div class="map-viewport">
+              <div id="leaflet-map" class="leaflet-container-box"></div>
+              <div id="svg-map" class="svg-container-box hidden"></div>
+            </div>
+          </div>
+
+          <aside class="map-sidebar">
+            <div class="map-sidebar-header">
+              <h2 class="sidebar-title">地圖影點列表</h2>
+              <span class="mono-label" id="map-result-count">0 個地點</span>
+            </div>
+            <div class="map-spot-list" id="map-spot-list"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MY SHOOT PLANNER VIEW -->
+    <section class="view-panel hidden" id="view-planner">
+      <div class="container">
+        <div class="planner-header">
+          <div>
+            <span class="mono-label">PERSONAL SHOOT PLANNER</span>
+            <h2 class="section-heading">我的外拍心水清單</h2>
+            <p class="section-desc">儲低心儀影點、記低約拍日期同 Model／拍檔備忘，一鍵複製去 WhatsApp 夾時間地點。</p>
+          </div>
+          <div class="planner-actions">
+            <button class="btn-primary" id="btn-export-whatsapp">📋 複製 WhatsApp 外拍行程</button>
+            <button class="btn-ghost" id="btn-clear-saved">清空清單</button>
+          </div>
+        </div>
+
+        <div class="planner-grid">
+          <div class="planner-spots-col" id="planner-spots-list">
+            <!-- Saved spots with personal notes -->
+          </div>
+
+          <aside class="planner-checklist-col">
+            <div class="checklist-card">
+              <div class="checklist-head">
+                <h3>🎒 出發前私影裝備 Checklist</h3>
+                <span class="mono-label" id="checklist-progress">0/7</span>
+              </div>
+              <p class="checklist-hint">外拍前逐項剔選，唔怕去到先醒起漏帶電池或防蚊水。</p>
+              <ul class="checklist-items" id="packing-checklist"></ul>
+              <button class="btn-link btn-sm" id="btn-reset-checklist">重設勾選</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Magazine-Style Spot Detail Modal -->
+  <div class="modal-backdrop hidden" id="spot-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-sheet">
+      <button class="modal-close" id="modal-close" aria-label="關閉詳情">✕</button>
+      <div class="modal-body" id="modal-body">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>光影時令 · 香港私影誌</strong>
+        <p class="footer-note">花期與紅葉狀態會受當年氣溫及雨水影響，出發前建議配合天文台天氣／潮汐預報及最新網民花況實報。</p>
+      </div>
+      <div class="footer-meta mono">
+        35mm Editorial Guide · Hong Kong
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
